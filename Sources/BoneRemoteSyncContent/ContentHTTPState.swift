@@ -77,7 +77,9 @@ final class ContentHTTPState: NSObject, URLSessionDataDelegate, @unchecked Senda
         do {
             guard let response = response as? HTTPURLResponse else { throw ContentServerError.invalidResponse }
             self.response = response
-            try ContentHTTPClient.validateStatus(response, download: sink != nil)
+            if kind != .oauthToken || response.statusCode != 400 {
+                try ContentHTTPClient.validateStatus(response, download: sink != nil)
+            }
             let encoding = response.value(forHTTPHeaderField: "Content-Encoding")?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             guard encoding == nil || encoding == "identity", response.value(forHTTPHeaderField: "Content-Range") == nil else { throw integrityError }
             expected = try contentLength(response)
@@ -90,6 +92,7 @@ final class ContentHTTPState: NSObject, URLSessionDataDelegate, @unchecked Senda
             case .binary:
                 guard !json, mime != "text/html", mime != "application/xhtml+xml",
                       mime != "application/xml", mime != "text/xml", !mime.hasSuffix("+xml") else { throw ContentServerError.invalidResponse }
+            case .file, .oauthToken: break
             }
             if let sink {
                 if let size = sink.expectedSize {
@@ -111,7 +114,7 @@ final class ContentHTTPState: NSObject, URLSessionDataDelegate, @unchecked Senda
             guard count <= Int64.max - received, expected.map({ count <= $0 - received }) ?? true else { throw integrityError }
             if let sink {
                 guard sink.expectedSize.map({ count <= $0 - received }) ?? true else { throw integrityError }
-                if prefix.count < 4096 {
+                if kind == .binary, prefix.count < 4096 {
                     prefix.append(contentsOf: bytes.prefix(4096 - prefix.count))
                     let start = String(decoding: prefix, as: UTF8.self).lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
                     if start.hasPrefix("<!doctype html") || start.hasPrefix("<html") || start.hasPrefix("<?xml") {

@@ -69,13 +69,15 @@ struct ContentLocation {
         return result
     }
 
-    static func validate(_ url: URL, configuration: ContentServerConfiguration) throws -> URL {
+    static func validate(_ url: URL, configuration: ContentServerConfiguration, opaqueFilePath: Bool = false) throws -> URL {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
               let base = URLComponents(url: configuration.baseURL, resolvingAgainstBaseURL: true),
               components.scheme?.lowercased() == base.scheme?.lowercased(),
               components.host?.lowercased() == base.host?.lowercased(), port(components) == port(base),
               components.user == nil, components.password == nil, components.fragment == nil,
               url.absoluteString.utf8.count <= 32768 else { throw ContentServerError.invalidReference }
+        // Signed object keys are opaque. Only a client scoped to the entire origin may use them.
+        if opaqueFilePath, base.percentEncodedPath == "/" { return url }
         try validatePath(components.percentEncodedPath)
         let path = components.percentEncodedPath
         guard path.hasPrefix(base.percentEncodedPath) || path == String(base.percentEncodedPath.dropLast()) else {

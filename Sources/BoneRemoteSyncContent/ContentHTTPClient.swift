@@ -4,7 +4,7 @@ import BoneRemoteSyncCore
 package enum ContentAuthorization: Sendable {
     case none, basic(username: String, password: String), bearer(String), apiKey(String)
 }
-package enum ContentResponseKind: Sendable { case json, image, binary }
+package enum ContentResponseKind: Sendable { case json, image, binary, file, oauthToken }
 package struct ContentHTTPResponse: Sendable {
     package let response: HTTPURLResponse
     package let data: Data
@@ -80,13 +80,14 @@ package final class ContentHTTPClient: @unchecked Sendable {
     }
     package func send(path: [String], query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil,
                       headers: [String: String] = [:], kind: ContentResponseKind = .json,
-                      attempt: ContentRequestAttempt? = nil) async throws -> ContentHTTPResponse {
-        try await send(url: url(path: path, query: query), method: method, body: body, headers: headers, kind: kind, attempt: attempt)
+                      attempt: ContentRequestAttempt? = nil, bearerToken: String? = nil) async throws -> ContentHTTPResponse {
+        try await send(url: url(path: path, query: query), method: method, body: body, headers: headers, kind: kind,
+                       attempt: attempt, bearerToken: bearerToken)
     }
     package func send(url: URL, method: String = "GET", body: Data? = nil,
                       headers: [String: String] = [:], kind: ContentResponseKind = .json,
-                      attempt: ContentRequestAttempt? = nil) async throws -> ContentHTTPResponse {
-        let request = try preparedRequest(url: url, method: method, body: body, headers: headers, kind: kind)
+                      attempt: ContentRequestAttempt? = nil, bearerToken: String? = nil) async throws -> ContentHTTPResponse {
+        let request = try preparedRequest(url: url, method: method, body: body, headers: headers, kind: kind, bearerToken: bearerToken)
         return try await execute(request, kind: kind, sink: nil, attempt: attempt)
     }
     package func download(_ resource: ContentResource, file: ContentDownloadFile, options: RemoteDownloadOptions) async throws -> Int64 {
@@ -99,26 +100,41 @@ package final class ContentHTTPClient: @unchecked Sendable {
                                  sink: .init(file: file, expectedSize: options.verifySize ? resource.entry.size : nil, options: options)).transferredBytes
     }
 
-    private func preparedRequest(url: URL, method: String, body: Data?, headers: [String: String], kind: ContentResponseKind) throws -> URLRequest {
+    /// Whole filesystem files can have any MIME type. This entry point accepts only an anonymous client.
+    package func downloadFile(url: URL, file: ContentDownloadFile, expectedSize: Int64?,
+                              options: RemoteDownloadOptions) async throws -> Int64 {
+        guard authorizationHeaders.isEmpty, options.resumeFrom == nil, options.expectedETag == nil else {
+            throw ContentServerError.invalidReference
+        }
+        try file.validate(overwrite: options.overwrite)
+        let request = try preparedRequest(url: url, method: "GET", body: nil, headers: [:], kind: .file)
+        let sink = ContentDownloadSink(file: file, expectedSize: options.verifySize ? expectedSize : nil, options: options)
+        return try await execute(request, kind: .file, sink: sink).transferredBytes
+    }
+
+    private func preparedRequest(url: URL, method: String, body: Data?, headers: [String: String],
+                                 kind: ContentResponseKind, bearerToken: String? = nil) throws -> URLRequest {
         try checkOpen()
         guard ["GET", "POST", "PATCH", "PUT", "DELETE"].contains(method),
               body.map({ $0.count <= configuration.maxResponseBytes }) ?? true,
               method != "GET" || body == nil else { throw ContentServerError.invalidReference }
-        var request = URLRequest(url: try ContentLocation.validate(url, configuration: configuration),
-                                 cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: configuration.timeout)
+        let url = try ContentLocation.validate(url, configuration: configuration, opaqueFilePath: kind == .file)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: configuration.timeout)
         request.httpMethod = method; request.httpBody = body; request.httpShouldHandleCookies = false
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         switch kind {
         case .json: request.setValue("application/json", forHTTPHeaderField: "Accept")
         case .image: request.setValue("image/*", forHTTPHeaderField: "Accept")
-        case .binary: request.setValue("*/*", forHTTPHeaderField: "Accept")
+        case .binary, .file: request.setValue("*/*", forHTTPHeaderField: "Accept")
+        case .oauthToken: request.setValue("application/json, text/plain", forHTTPHeaderField: "Accept")
         }
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         var seen = Set<String>()
         for (key, value) in headers {
             let name = key.lowercased()
-            guard ["x-return-tokens", "content-type", "accept"].contains(name), seen.insert(name).inserted,
+            guard ["x-return-tokens", "content-type", "accept", "x-client-id", "x-device-id", "x-project-id"].contains(name),
+                  seen.insert(name).inserted,
                   value.utf8.count <= 4096,
                   !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
                 throw ContentServerError.invalidReference
@@ -126,6 +142,10 @@ package final class ContentHTTPClient: @unchecked Sendable {
             request.setValue(value, forHTTPHeaderField: key)
         }
         for (key, value) in authorizationHeaders { request.setValue(value, forHTTPHeaderField: key) }
+        if let bearerToken {
+            guard authorizationHeaders.isEmpty else { throw ContentServerError.invalidConfiguration }
+            request.setValue("Bearer " + (try ContentValidation.token(bearerToken)), forHTTPHeaderField: "Authorization")
+        }
         return request
     }
 

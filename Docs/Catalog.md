@@ -64,7 +64,7 @@ func openCatalogStore(privateDirectory: URL) throws -> SQLiteRemoteCatalogStore 
 
 ## 配置与秘密分离
 
-`RemoteSourceConfiguration.provider` 返回统一的 `RemoteSourceKind`，当前五类配置对应 `.local`、`.webdav`、`.oneDrive`、`.iCloud`、`.baidu`。不再提供单独的 `RemoteCatalogProvider`；配置关联值 `.webDAV(baseURL:timeout:retry:)` 的名称和 Codable 载荷保持原样，因此它的配置 case 为 `webDAV`，计算出的 provider 为 `webdav`。来源实例、binding 和界面筛选均使用同一个类型，详见 [枚举升级说明](API.md#来源枚举升级)：
+`RemoteSourceConfiguration.provider` 返回 `RemoteSourceKind`，现有文件配置为 `.local`、`.webdav`、`.oneDrive`、`.iCloud`、`.baidu` 和 `.guangyapan`。配置构造器为 `.webDAV(baseURL:timeout:retry:)`，其 `provider` 为 `.webdav`。来源实例、binding 和界面筛选共用该枚举。[枚举升级说明](API.md#来源枚举升级)
 
 | 配置 | 保存内容 | 不保存内容 |
 | --- | --- | --- |
@@ -73,8 +73,11 @@ func openCatalogStore(privateDirectory: URL) throws -> SQLiteRemoteCatalogStore 
 | `.oneDrive(clientID:redirectURI:driveID:timeout:)` | public-client 应用参数、已核对的 Personal 主盘 ID | token、nextLink、预授权下载 URL |
 | `.iCloud(configuration)` | 容器标识和配置目录等 `ICloudDriveConfiguration` | 系统账号凭据、entitlement、已连接状态 |
 | `.baidu(configuration:userID:)` | `BaiduDriveConfiguration` 的公开 AppKey、授权根、超时/并发/上传上限及已核对用户 ID | SecretKey、token、dlink、远端 cursor；凭据仅保存 UUID 引用 |
+| `.guangyapan(configuration:userID:)` | 自 `v0.10.0`，保存公开应用 ID、请求超时和已核对的光鸭用户 ID | 设备码、签名密钥、OAuth 令牌、临时下载链接。凭据仅保存 UUID 引用 |
 
 百度配置必须指向已存在且获授权的 `/apps/{app}` 或子目录，来源 `/` 仅表示这个配置根；Catalog 选根不能扩大为全盘权限。新增 provider 沿用当前数据库 schema，无需升级表结构；旧 SDK 不能理解百度配置。
+
+光鸭配置传入 `.oauth` 凭据。Catalog 在连接时核对保存的用户 ID，将轮换凭据写回原引用。此适配器提供只读能力。[光鸭云盘指南](Guangyapan.md)
 
 `RemoteSourceProfile.permission` 使用 `RemoteAccessPermission`（`OptionSet`）保存文件操作权限。默认只读且读取必选，编辑、新增和删除可多选：
 

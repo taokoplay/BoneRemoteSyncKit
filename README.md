@@ -1,10 +1,10 @@
 # BoneRemoteSyncKit
 
-**面向 Apple 平台的 Swift 文件与内容服务 SDK，连接本地目录、iCloud Drive、WebDAV、OneDrive Personal、百度应用目录，以及 OPDS、Komga、Kavita 和 Audiobookshelf。**
+**面向 Apple 平台的 Swift 文件与内容服务 SDK，连接本地目录、iCloud Drive、WebDAV、OneDrive Personal、百度应用目录、光鸭云盘，以及 OPDS、Komga、Kavita 和 Audiobookshelf。**
 
 一次 `import BoneRemoteSyncKit`，即可使用目录浏览、文件上传与下载、目录创建、移动、删除及按来源提供的复制能力。基于 Swift Concurrency，无第三方运行依赖。
 
-> 当前发布版本为 **`v0.9.0`**。新增百度应用目录、Catalog 扫描节流、原生内容服务、统一浏览及 OPDS 封面。版本变化见[更新说明](CHANGELOG.md)。
+> 当前发布版本为 **`v0.10.0`**。新增光鸭云盘只读适配器，支持设备授权、目录与文件查询、原文件下载和离线目录索引。[更新说明](CHANGELOG.md)
 >
 > 自 `v0.7.0` 起，权限模型统一为只读必选、编辑/新增/删除多选；旧角色 API 与持久化格式不再兼容，详见 [Catalog 权限说明](Docs/Catalog.md)。
 
@@ -14,9 +14,11 @@
 >
 > **百度应用目录：** `BoneRemoteSyncBaidu` 基于百度官方开放 API，提供已授权应用目录的读写、Catalog 与 Transfer 接入。真实应用和账号验收待完成，见 [百度指南](Docs/BaiduDrive.md)。
 >
+> **光鸭云盘。** 通过官方 OpenAPI 连接，随包分发官网图标。设备授权安排和真实账号联调条件见 [光鸭云盘指南](Docs/Guangyapan.md)。
+>
 > **原生内容服务：** `KomgaSource`、`KavitaSource`、`AudiobookshelfSource` 提供认证、书库浏览、搜索、封面、完整文件下载和显式阅读/收听进度。Audiobookshelf 另提供直放会话及宿主播放器认证请求；真实部署验收待完成。见 [内容服务总览](Docs/ContentServices.md)。
 >
-> **统一浏览层：** `RemoteBrowser` 将五类文件来源及 OPDS/Komga/Kavita/Audiobookshelf 转为通用条目和可编码展示快照。统一浏览、搜索、详情、封面与下载选择，保留各来源的原生语义；见 [Browser 指南](Docs/Browser.md)和[宿主示例](Examples/UnifiedBrowser/README.md)。
+> **统一浏览层：** `RemoteBrowser` 将文件来源及 OPDS/Komga/Kavita/Audiobookshelf 转为通用条目和可编码展示快照。统一浏览、搜索、详情、封面与下载选择，保留各来源的原生语义。见 [Browser 指南](Docs/Browser.md)和[宿主示例](Examples/UnifiedBrowser/README.md)。
 >
 > **升级注意：** `v0.9.0` 移除 `.cloudAPI` 和 `RemoteCatalogProvider`，OneDrive 改为 `.oneDrive`，网盘 `id` 改用 `RemoteSourceKind`。旧绑定与 OneDrive 上传恢复记录不自动迁移；升级前先核对未结上传，见[来源枚举升级](Docs/API.md#来源枚举升级)。
 
@@ -30,7 +32,7 @@
 | --- | --- | --- |
 | 多来源文件管理器 / NAS 浏览器 | 统一浏览、文件信息、读写与目录管理；NAS 通过 WebDAV 接入 | UI、账号和目录授权、破坏性操作确认；不是 SMB 客户端 |
 | 文档阅读 / 笔记附件 / 媒体导入 | 下载完整文件；Transfer 提供本地 URL、复用与 lease | 解析、预览、播放、缩略图和编辑；不支持通用边下边播 |
-| 离线目录浏览 | Catalog 保存来源、选定根和最近完整列表，离线查询；支持 Local、WebDAV、OneDrive Personal、iCloud 和百度配置 | 正文离线保存、刷新触发与状态展示 |
+| 离线目录浏览 | Catalog 保存来源、选定根和最近完整列表，离线查询。支持 Local、WebDAV、OneDrive Personal、iCloud、百度和光鸭配置 | 正文离线保存、刷新触发与状态展示 |
 | 备份与恢复 | 上传宿主生成的备份包、列出备份、下载及显式删除；百度限已授权应用目录 | 数据一致性导出、打包/加密、保留策略、恢复安装；iCloud 写成功不等于云端已同步，百度没有持久续传 |
 | 前台批量获取与中断恢复 | Transfer 限制下载并发，并提供可插拔单文件分片下载（首个适配 WebDAV）；WebDAV 可恢复下载，OneDrive 可恢复上传 | 持久任务、后台执行、显式继续与未知结果核对；不是所有来源双向都能续传 |
 | 漫画/电子书阅读器、有声书与播客客户端 | Komga/Kavita 原生书库与阅读进度；Audiobookshelf 元数据、音轨、收听进度及直放会话；可复用 Transfer | 阅读器/播放器、格式解析、长期收藏、凭据保存、进度冲突和实际播放生命周期 |
@@ -42,7 +44,7 @@
 
 ## 支持的来源
 
-`v0.9.0` 内置 **5 类文件来源**，均从 `BoneRemoteSyncKit` 统一使用。以下是实际接入范围，不是对同品牌全部服务的支持承诺。
+`v0.10.0` 内置 **6 类文件来源**，均可从 `BoneRemoteSyncKit` 统一使用。
 
 | 来源 | 适配器 | 当前接入范围与前提 |
 | --- | --- | --- |
@@ -51,10 +53,11 @@
 | OneDrive Personal | `OneDriveSource` | Microsoft 个人账号的主盘，OAuth / PKCE 授权；不含 Business、SharePoint、共享 `remoteItem` 或跨盘访问 |
 | iCloud Drive | `ICloudDriveSource` | 系统 Apple 账号及宿主获授权的 ubiquitous container，需正确 entitlement；不是任意浏览用户整个 iCloud Drive，也不是 CloudKit |
 | 百度网盘 | `BaiduDriveSource` | 官方开放 API；`rootPath` 必须是已存在且获授权的 `/apps/{app}` 或子目录，不能全盘浏览；OAuth 简化/授权码 URL 与回调校验，code 交换和刷新由宿主后端保护 SecretKey，无 PKCE 承诺 |
+| 光鸭云盘 | `GuangyapanSource` | 官方开放 API，支持账号核对、目录分页、文件详情与原文件下载。设备授权需要宿主后端和平台分配的应用 ID。见 [光鸭云盘指南](Docs/Guangyapan.md) |
 
 Google Drive、Dropbox、阿里云盘等独立网盘适配器，以及 SMB、SFTP、FTP/FTPS、NFS 等协议尚未实现，见[来源开发计划](Docs/CloudDriveRoadmap.md)。第三方服务即使提供 WebDAV，也仅可按其 WebDAV 接口尝试接入，不代表已实现该品牌原生 API 或完成兼容性验收。
 
-自 `v0.8.0` 起另提供 **OPDS 只读内容来源** `OPDSSource`，用于阅读器/个人书库导入。它支持匿名或 Basic，使用 `browse/search/publication` 获取书目，显式选择格式后下载；不提供文件目录树或写操作，不计入上述五类文件来源。默认兼容缺失时间、常见目录 MIME 错标和直接搜索模板，可显式选择严格模式。两轮公开实测已有六个站点的 EPUB 下载证据；各站点限制见[公开书库实测](Docs/OPDSPublicCatalogValidation.md)。
+自 `v0.8.0` 起另提供 **OPDS 只读内容来源** `OPDSSource`，用于阅读器/个人书库导入。它支持匿名或 Basic，使用 `browse/search/publication` 获取书目，显式选择格式后下载。默认兼容缺失时间、常见目录 MIME 错标和直接搜索模板，可显式选择严格模式。两轮公开实测已有六个站点的 EPUB 下载证据。各站点限制见[公开书库实测](Docs/OPDSPublicCatalogValidation.md)。
 
 `v0.9.0` 另提供三个独立原生内容适配器，由 Kit 统一导出。它们使用服务自己的内容模型，`list/walk` 和 Catalog 文件目录索引不适用。
 
@@ -99,7 +102,7 @@ Google Drive、Dropbox、阿里云盘等独立网盘适配器，以及 SMB、SFT
 
 **v0.8.0 OPDS 能力：** 书目浏览/搜索/分页/详情支持；完整文件下载、Transfer 进度/取消/lease 支持；通用 `list/walk`、稳定 ID 寻址、写操作、Range/恢复、文件版本缓存及 Catalog 均不支持。`stat` 仅返回会话内登记描述，详情见 [OPDS](Docs/OPDS.md)。
 
-**v0.9.0 OPDS 封面与统一浏览：** `cover(_:)` 有界读取当前书目的 thumbnail/image，返回可选 Data。Browser 统一九种已实现来源的展示、分页、详情、封面和下载选择，搜索范围仍取决于来源，不新增文件树写入或 Catalog 集成。
+**统一浏览与 OPDS 封面。** `RemoteBrowser` 提供各来源的统一条目、分页和下载选择。OPDS 的 `cover(_:)` 可有界读取书目封面。搜索、封面和写入入口按来源能力显示。
 
 **百度网盘能力矩阵（自 v0.9.0）：**
 
@@ -117,6 +120,8 @@ Google Drive、Dropbox、阿里云盘等独立网盘适配器，以及 SMB、SFT
 | 后台 / 变更流 / 全盘访问 | 均不支持；限已授权应用目录，无共享链接或其他应用目录访问 |
 
 模块仅依赖 Core 与系统框架，由 Kit 重导出。完整合同和宿主生命周期见 [百度指南](Docs/BaiduDrive.md) 与 [百度示例](Examples/BaiduDrive/README.md)。
+
+**光鸭云盘能力（自 `v0.10.0`）。** 支持分页、按稳定 ID 读取、完整文件下载、传输进度与取消，可接入 Browser、Catalog 和 Transfer。此版本开放只读文件操作。见 [光鸭云盘指南](Docs/Guangyapan.md)。
 
 **表格说明：**
 
@@ -145,24 +150,25 @@ Google Drive、Dropbox、阿里云盘等独立网盘适配器，以及 SMB、SFT
 
 ### Xcode
 
-添加仓库 `https://github.com/taokoplay/BoneRemoteSyncKit.git`，选择精确版本 **`0.9.0`** 并将 **`BoneRemoteSyncKit`** 产品加入宿主 target。也可以用 **Add Local…** 加入本地检出的源码。
+添加仓库 `https://github.com/taokoplay/BoneRemoteSyncKit.git`，选择精确版本 **`0.10.0`** 并将 **`BoneRemoteSyncKit`** 产品加入宿主 target。也可以用 **Add Local…** 加入本地检出的源码。
 
 ### 开发源码与版本范围
 
 | 代码范围 | 包含的功能 | 接入方式 |
 | --- | --- | --- |
-| 已发布标签 `v0.9.0` | 新增百度、Catalog 请求间隔、Komga/Kavita/Audiobookshelf、Browser、OPDS 封面及统一来源枚举 | `exact: "0.9.0"`，本页示例以此版本为准 |
+| 已发布标签 `v0.10.0` | 光鸭云盘、官网图标、Demo 图标及此前已发布的来源和模块 | `exact: "0.10.0"`，本页示例以此版本为准 |
+| 历史标签 `v0.9.0` | 百度、Catalog 请求间隔、Komga/Kavita/Audiobookshelf、Browser、OPDS 封面及统一来源枚举 | `exact: "0.9.0"` |
 | 历史标签 `v0.8.2` | Local、WebDAV、OneDrive Personal、iCloud、OPDS 1.2、Catalog、Transfer，沿用旧来源枚举 | `exact: "0.8.2"`，请查阅该标签中的文档 |
 
 从 `v0.8.2` 升级时，应同步修改调用代码和持久化数据，见[来源枚举升级](Docs/API.md#来源枚举升级)。`main` 可能领先于发布标签；版本发布不代表真实服务、最低 OS 真机或媒体格式均已验收。
 
 ### Swift Package Manager
 
-在宿主 `Package.swift` 的相应数组中添加以下配置。示例固定使用 `0.9.0`。图标目录自 `v0.5.0`、Catalog 统计自 `v0.6.0`、可组合权限自 `v0.7.0`、OPDS 基础能力自 `v0.8.0` 提供。
+在宿主 `Package.swift` 的相应数组中添加以下配置。示例固定使用 `0.10.0`。图标目录自 `v0.5.0`、Catalog 统计自 `v0.6.0`、可组合权限自 `v0.7.0`、OPDS 基础能力自 `v0.8.0` 提供。
 
 ```swift
 // Package.dependencies
-.package(url: "https://github.com/taokoplay/BoneRemoteSyncKit.git", exact: "0.9.0")
+.package(url: "https://github.com/taokoplay/BoneRemoteSyncKit.git", exact: "0.10.0")
 ```
 
 ```swift
@@ -180,7 +186,7 @@ import BoneRemoteSyncKit
 
 ## 图标与网盘类型列表
 
-统一入口提供 6 个 400×400 PNG 图标：Google Drive、阿里云盘、百度网盘、OneDrive、iCloud Drive 和 WebDAV。图标通过 SwiftPM 的 `icon.bundle` 分发，可读取 URL 或 PNG 数据：
+`v0.10.0` 提供七个图标。Google Drive、阿里云盘、百度网盘、OneDrive、iCloud Drive 和 WebDAV 使用 400×400 PNG。光鸭云盘使用 32×32 官网原始 PNG。可通过 SwiftPM 的 `icon.bundle` 获取 URL 或 PNG 数据。
 
 ```swift
 import BoneRemoteSyncKit
@@ -196,12 +202,12 @@ let iconData = try BoneRemoteSyncIcons.iconData(for: .webdav)
 
 `driveTypes()` 返回 `[BoneRemoteSyncDriveType]`，其中 `id` 和 `kind` 都是同一个 `RemoteSourceKind`，不再用字符串或通用 `.cloudAPI` 区分网盘。OneDrive、Google Drive、阿里云盘分别对应 `.oneDrive`、`.googleDrive`、`.aliyun`；`sourceTypes()` 使用同一枚举，还包含本地、协议和书库来源。
 
-`BoneRemoteSyncIcon.url` 返回 bundle 内 PNG 的 `URL?`；`BoneRemoteSyncIcon.data()` 返回 PNG `Data`，资源不存在时抛出 `BoneRemoteSyncIconError.missingResource`。`RemoteSourceKind.iconResourceName` 和 `displayName` 只提供稳定资源名与默认英文 UI 标签，宿主可自行本地化。
+`BoneRemoteSyncIcon.url` 返回 bundle 内 PNG 的 `URL?`。`BoneRemoteSyncIcon.data()` 返回 PNG `Data`，资源不存在时抛出 `BoneRemoteSyncIconError.missingResource`。`RemoteSourceKind.iconResourceName` 和 `displayName` 提供稳定资源名与默认 UI 标签，宿主可自行本地化。
 
 接入方用枚举选择显示哪些来源：
 
 ```swift
-let enabled: Set<RemoteSourceKind> = [.webdav, .oneDrive, .baidu]
+let enabled: Set<RemoteSourceKind> = [.webdav, .oneDrive, .baidu, .guangyapan]
 let visibleDrives = BoneRemoteSyncIcons.driveTypes().filter {
     enabled.contains($0.kind) && $0.kind.hasBuiltInAdapter
 }
@@ -228,7 +234,7 @@ print(root.path, summary?.recursiveFileCount as Any, summary?.totalBytes as Any)
 
 ### 1. 连接并浏览
 
-下面的函数适用于五类文件来源，在同一连接中读取根目录的全部页面，并在成功和异常路径等待断开。它适合大小可控的目录；大型目录应使用[逐页消费或有界遍历](Docs/API.md)，避免累积全部结果。
+下面的函数适用于支持 `list` 的文件来源，在同一连接中读取根目录的全部页面，并在成功和异常路径等待断开。它适合大小可控的目录。大型目录应使用[逐页消费或有界遍历](Docs/API.md)，避免累积全部结果。
 
 ```swift
 import Foundation
@@ -266,6 +272,7 @@ func readRootDirectory(
 | WebDAV | `try WebDAVSource(baseURL: collectionURL)` | `.anonymous` 或 `.basic(username:password:)`；优先 HTTPS |
 | OneDrive | `OneDriveSource(configuration: configuration, onTokenRefresh: persistToken)` | OAuth token；首次授权和刷新持久化见 [OneDrive 指南](Docs/OneDrive.md) |
 | 百度 | `BaiduDriveSource(configuration: configuration, refreshToken: refresh)` | `BaiduDriveToken.credential` 或 `.apiToken`；宿主负责后端交换/刷新与安全持久化，见 [百度指南](Docs/BaiduDrive.md) |
+| 光鸭云盘 | `GuangyapanSource(configuration: configuration, onTokenRefresh: persistToken)` | `GuangyapanToken.credential`，首次授权与持久化见 [光鸭云盘指南](Docs/Guangyapan.md) |
 
 表中的 URL、配置和 token 保存回调由宿主提供，不是库内全局变量。`/` 总是指当前来源的根，而不是服务器或本机的系统根。
 
@@ -334,6 +341,7 @@ func transferFile(
 | [WebDAV](Docs/WebDAV.md) | 连接、文件管理、条件覆盖、重试、Range 与 checkpoint 恢复 |
 | [OneDrive Personal](Docs/OneDrive.md) | OAuth/PKCE、token 刷新、分页、安全下载、普通写入及 opt-in Upload Session |
 | [百度网盘应用目录](Docs/BaiduDrive.md) | 官方 OAuth、宿主后端刷新、作用域 ID、分片上传、Catalog/Transfer 与线上验收边界 |
+| [光鸭云盘](Docs/Guangyapan.md) | 官方 Device Code、令牌刷新、目录与下载、Catalog/Transfer 接入及官网图标 |
 | [OPDS 1.2 只读书库](Docs/OPDS.md) | 自 v0.8.0：书目导航、搜索、详情、多格式获取、会话引用与 Transfer 衔接 |
 | [来源开发计划](Docs/CloudDriveRoadmap.md) | 已发布来源、待验收能力与候选来源 |
 | [构建与验证状态](Docs/Validation.md) | 构建命令、验证记录、真实服务验收边界与待办方向 |

@@ -10,7 +10,7 @@
 
 ## 安装与导入
 
-在 Xcode 中添加 `https://github.com/taokoplay/BoneRemoteSyncKit.git`，选择精确版本 `0.9.0`，再将 `BoneRemoteSyncKit` 产品加入宿主 target。SwiftPM 接入见[安装说明](../README.md#安装)；也可用 **Add Local…** 加入本地源码。`v0.8.2` 不含 Browser。
+在 Xcode 中添加 `https://github.com/taokoplay/BoneRemoteSyncKit.git`，选择精确版本 `0.10.0`，再将 `BoneRemoteSyncKit` 产品加入宿主 target。也可用 **Add Local…** 加入本地源码。SwiftPM 接入见[安装说明](../README.md#安装)。
 
 SwiftPM 宿主若与 SDK 目录同级，可以使用以下完整清单；目录不同则调整 `path`：
 
@@ -43,14 +43,14 @@ Browser 独立产品可供按需依赖；若同时需要各来源配置和 Trans
 
 ```swift
 func enabledBrowserSources() -> [BoneRemoteSyncSourceType] {
-    let enabled: Set<RemoteSourceKind> = [.webdav, .oneDrive, .baidu, .opds, .komga]
+    let enabled: Set<RemoteSourceKind> = [.webdav, .oneDrive, .baidu, .guangyapan, .opds, .komga]
     return BoneRemoteSyncIcons.sourceTypes().filter {
         enabled.contains($0.kind) && $0.kind.hasBuiltInAdapter
     }
 }
 ```
 
-只展示六项网盘图标目录中的部分时，用同样的集合过滤 `driveTypes()`；这里每项 `id` 和 `kind` 也都是 `RemoteSourceKind`。只选 `.oneDrive` 不会选中 `.googleDrive` 或 `.aliyun`。用户选择后才创建对应来源并连接，显示列表本身不访问网络。
+只展示网盘图标目录中的部分来源时，用同样的集合过滤 `driveTypes()`。每项 `id` 和 `kind` 都为 `RemoteSourceKind`。用户选择后再连接对应来源，显示列表本身不访问网络。
 
 需要按产品顺序展示时，使用数组而非 Set，例如 `[RemoteSourceKind.oneDrive, .webdav, .komga].map { BoneRemoteSyncSourceType(kind: $0) }`。显示名称可覆盖为宿主本地化文案；图标枚举只负责资源。`hasBuiltInAdapter` 不表示已授权或所有操作可用；枚举中预留但未实现的来源不会因有图标而获得连接能力。
 
@@ -62,17 +62,17 @@ func enabledBrowserSources() -> [BoneRemoteSyncSourceType] {
 
 | 已连接来源 | 创建方法 |
 | --- | --- |
-| Local / iCloud / WebDAV / OneDrive / 百度，或实现文件协议的自定义来源 | `try RemoteBrowser.files(source, binding: binding)` |
+| Local / iCloud / WebDAV / OneDrive / 百度 / 光鸭，或实现文件协议的自定义来源 | `try RemoteBrowser.files(source, binding: binding)` |
 | OPDS | `try await RemoteBrowser.opds(source)` |
 | Komga | `try await RemoteBrowser.komga(source)` |
 | Kavita | `try await RemoteBrowser.kavita(source)` |
 | Audiobookshelf | `try await RemoteBrowser.audiobookshelf(source)` |
 
-文件来源必须具备 `list/stat` 能力；提供的 binding.kind 必须匹配来源。`rootPath` 可设置浏览起点，默认 `/`，它不是新的授权根或访问沙盒。OneDrive/百度应使用原来源的 `connectedBinding()`，不随意重新拼接。
+文件来源必须具备 `list/stat` 能力，`binding.kind` 必须匹配来源。`rootPath` 可设置浏览起点，默认 `/`。OneDrive、百度和光鸭使用原来源的 `connectedBinding()`。
 
 ### 来源配置与凭据
 
-九种连接方法的完整成功/失败清理代码在 [连接示例](../Examples/UnifiedBrowser/BrowserConnectionExamples.swift)。以下名称均指该示例枚举的方法：
+连接和清理辅助函数见 [连接示例](../Examples/UnifiedBrowser/BrowserConnectionExamples.swift)。光鸭云盘的连接函数见 [光鸭云盘指南](Guangyapan.md)。
 
 | 来源 | 示例方法与输入 | 凭据 / 接入前提 |
 | --- | --- | --- |
@@ -81,6 +81,7 @@ func enabledBrowserSources() -> [BoneRemoteSyncSourceType] {
 | WebDAV | `.webDAV(baseURL:credential:)`，collection URL | `.anonymous` 或 `.basic(username:password:)`；见 [WebDAV](WebDAV.md) |
 | OneDrive | `.oneDrive(configuration:credential:persistRefreshedToken:)` | `OneDriveToken.credential`，需要先完成宿主 OAuth；回调安全保存轮换令牌；限 Personal 主盘，见 [OneDrive](OneDrive.md) |
 | 百度 | `.baidu(configuration:credential:expectedUserID:refresh:)` | `BaiduDriveToken.credential` 或 API token；已授权应用目录，SecretKey 留在宿主后端，见 [百度](BaiduDrive.md) |
+| 光鸭 | `GuangyapanSource(configuration:onTokenRefresh:)` | `GuangyapanToken.credential`，设备码由宿主后端签发，轮换令牌通过回调写入安全存储 |
 | OPDS | `.opds(configuration:credential:)`，`OPDSConfiguration(rootURL:)` | `.anonymous` 或 HTTP Basic；URL 指向实际 Feed，见 [OPDS](OPDS.md) |
 | Komga | `.komga(configuration:credential:expectedUserID:)` | `.basic` 为邮箱/密码 HTTP Basic，`.apiToken` 为 API key；见 [Komga](Komga.md) |
 | Kavita | `.kavita(configuration:credential:expectedUserID:)` | `.basic` 为账号 JSON 登录，`.apiToken` 为 API key，`.oauth` 为已有 JWT；用户 ID 是 Int，见 [Kavita](Kavita.md) |
@@ -95,11 +96,11 @@ func enabledBrowserSources() -> [BoneRemoteSyncSourceType] {
 | 场景 | 正确做法 |
 | --- | --- |
 | 一次独立 Local/WebDAV/iCloud 连接 | 像连接示例一样生成 `RemoteSourceBinding(kind: source.kind, identity: UUID().uuidString)`，只用于本次来源会话及 Transfer |
-| OneDrive / 百度 | 连接后调用 `source.connectedBinding()`；示例将同一方法作为 `validateBinding` 回调 |
+| OneDrive / 百度 / 光鸭 | 连接后调用 `source.connectedBinding()`，以同一绑定创建 Browser 和 Transfer |
 | 使用了 Catalog 的 App | Catalog 固定扫描会话是内部实现，没有公开可直接借用的 source/binding；离线文件列表走 Catalog，在线 Browser 由宿主另外建立来源连接并管理凭据/权限，见 [Catalog](Catalog.md) |
 | OPDS / 三种内容服务 | 由对应 Browser 工厂读取 `sourceBinding()`，不要自己拼接 |
 
-OneDrive/百度的 `connectedBinding()` 描述盘或账号/根范围，不是每次连接都改变的 generation；同账号重连可能返回相同 binding。回调不能检测这种重连，宿主仍必须关闭旧 Browser 并重建。`kind` 或 `displayName` 都不能单独作为多账号 binding。
+OneDrive、百度和光鸭的 `connectedBinding()` 描述盘或账号与根范围。同账号重连可能返回相同 binding，宿主须在重连前关闭旧 Browser 并在重连后重建。不同账号应使用各自的绑定。
 Catalog 与 Browser 不会自动共享运行中的连接，也没有通过 profileID 直接创建 Browser 的工厂。`RemoteSourceProfile.permission` 只约束 Catalog 受控会话；独立 Browser 的文件来源需要宿主按同等策略限制访问，不能假设权限自动继承。共享同一可轮换凭据的多个实例还需宿主协调，避免同时刷新。
 
 

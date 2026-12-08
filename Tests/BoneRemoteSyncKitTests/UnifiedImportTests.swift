@@ -5,7 +5,7 @@ import BoneRemoteSyncKit
 /// Deliberately imports only the umbrella SDK, without @testable or individual source modules.
 @Suite struct UnifiedImportTests {
     @Test func oneEnumFiltersSourcesAndDrivesWithoutVendorCollisions() throws {
-        let enabled: Set<RemoteSourceKind> = [.webdav, .oneDrive, .baidu]
+        let enabled: Set<RemoteSourceKind> = [.webdav, .oneDrive, .baidu, .guangyapan]
         let drives = BoneRemoteSyncIcons.driveTypes().filter { enabled.contains($0.kind) }
         #expect(Set(drives.map(\.id)) == enabled)
         #expect(drives.allSatisfy { $0.id == $0.kind && $0.kind.hasBuiltInAdapter })
@@ -28,9 +28,10 @@ import BoneRemoteSyncKit
             .webDAV(baseURL: URL(string: "https://dav.example/files")!),
             .oneDrive(clientID: "test-client", redirectURI: URL(string: "example-app://oauth")!, driveID: "D"),
             .iCloud(.standard),
-            .baidu(configuration: try .init(appKey: "fixture-app", rootPath: "/apps/Fixture"), userID: "111")
+            .baidu(configuration: try .init(appKey: "fixture-app", rootPath: "/apps/Fixture"), userID: "111"),
+            .guangyapan(configuration: try .init(clientID: "fixture-app"), userID: "fixture-account")
         ]
-        let expected: [RemoteSourceKind] = [.local, .webdav, .oneDrive, .iCloud, .baidu]
+        let expected: [RemoteSourceKind] = [.local, .webdav, .oneDrive, .iCloud, .baidu, .guangyapan]
         for (configuration, kind) in zip(configurations, expected) {
             try configuration.validate()
             let provider: RemoteSourceKind = configuration.provider
@@ -88,6 +89,19 @@ import BoneRemoteSyncKit
         try saved.validate()
         #expect(saved.provider == .baidu)
         _ = BaiduDriveOAuth(configuration: configuration)
+    }
+
+    @Test func exposesGuangyapanAndOfficialIcon() throws {
+        let configuration = try GuangyapanConfiguration(clientID: "fixture-app")
+        let source: any RemoteIDAddressableSource = GuangyapanSource(configuration: configuration)
+        #expect(source.kind == .guangyapan && source.kind.hasBuiltInAdapter)
+        #expect(source.capabilities.list && source.capabilities.stat && source.capabilities.download && source.capabilities.idAddressing)
+        #expect(!source.capabilities.upload && !source.capabilities.rangedDownload)
+        let row = try #require(BoneRemoteSyncIcons.sourceTypes().first { $0.id == .guangyapan })
+        #expect(row.displayName == "光鸭云盘" && row.icon == .guangyapan)
+        let data = try BoneRemoteSyncIcons.iconData(for: .guangyapan)
+        #expect(data.prefix(8) == Data([137, 80, 78, 71, 13, 10, 26, 10]))
+        _ = GuangyapanOAuth(configuration: configuration)
     }
 
     @Test func exposesOPDSAsContentSource() throws {
@@ -173,8 +187,8 @@ import BoneRemoteSyncKit
         #expect(types.first(where: { $0.kind == .local })?.icon == nil)
 
         let drives = BoneRemoteSyncIcons.driveTypes()
-        #expect(drives.count == 6)
-        #expect(drives.map(\.id) == [.googleDrive, .aliyun, .baidu, .oneDrive, .iCloud, .webdav])
+        #expect(drives.count == 7)
+        #expect(drives.map(\.id) == [.googleDrive, .aliyun, .baidu, .oneDrive, .iCloud, .webdav, .guangyapan])
         for drive in drives {
             #expect(drive.icon.url?.pathExtension == "png")
             #expect(try drive.icon.data().count > 0)

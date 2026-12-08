@@ -2,7 +2,7 @@
 
 [返回项目首页](../README.md) · [业务场景与选型](UseCases.md) · [本地目录](Local.md) · [iCloud Drive](ICloudDrive.md) · [WebDAV](WebDAV.md) · [OneDrive](OneDrive.md) · [百度](BaiduDrive.md) · [Catalog](Catalog.md) · [错误日志](Logging.md)
 
-> 本页描述 `v0.9.0` 的公共 API。百度、三种原生内容服务、Browser、OPDS 封面、Catalog 扫描间隔及统一来源枚举自此版本提供；升级调用与旧数据前见[来源枚举升级](#来源枚举升级)。OPDS 基础能力自 `v0.8.0`、可组合权限自 `v0.7.0`、Catalog 统计/iCloud 配置自 `v0.6.0`、图标自 `v0.5.0`、Transfer 自 `v0.4.0` 提供。
+> 本页描述 `v0.10.0` 的公共 API。光鸭云盘自此版本提供。百度、三种原生内容服务、统一 Browser、OPDS 封面、Catalog 扫描间隔和来源枚举自 `v0.9.0` 提供。[来源枚举升级](#来源枚举升级)
 
 ## 统一入口与模块
 
@@ -17,6 +17,7 @@
 | `BoneRemoteSyncWebDAV` | WebDAV 文件读写与下载恢复 |
 | `BoneRemoteSyncOneDrive` | OneDrive Personal 主盘与 OAuth/PKCE 辅助 |
 | `BoneRemoteSyncBaidu` | **自 v0.9.0**：百度官方开放 API 的应用目录来源与 OAuth URL/回调辅助，仅依赖 Core 与系统框架，由 Kit 重导出 |
+| `BoneRemoteSyncGuangyapan` | **自 v0.10.0**。光鸭云盘官方 OpenAPI、设备授权与只读文件访问，依赖 Core 和 Content。由 Kit 重导出。见 [光鸭云盘](Guangyapan.md) |
 | `BoneRemoteSyncTransfer` | **自 v0.4.0 提供**：通用文件物化、lease、前台下载调度、可插拔单文件分片下载、显式 WebDAV 恢复下载与 OneDrive 恢复上传入口（见 [Transfer](Transfer.md)） |
 | `BoneRemoteSyncCatalog` | 可选配置、凭据桥接与离线目录索引（见 [Catalog](Catalog.md)） |
 | `BoneRemoteSyncOPDS` | **基础自 v0.8.0；封面自 v0.9.0**：OPDS 1.2 书目浏览/搜索/详情、封面与只读下载，仅依赖 Core；不集成 Catalog |
@@ -35,7 +36,7 @@
 | API | 参数 | 返回值 / 行为 |
 | --- | --- | --- |
 | `BoneRemoteSyncIcons.sourceTypes()` | 无 | 返回全部 `RemoteSourceKind` 对应的 `[BoneRemoteSyncSourceType]` |
-| `BoneRemoteSyncIcons.driveTypes()` | 无 | 返回 6 个网盘图标目录项的 `[BoneRemoteSyncDriveType]` |
+| `BoneRemoteSyncIcons.driveTypes()` | 无 | 返回 7 个网盘图标目录项的 `[BoneRemoteSyncDriveType]` |
 | `BoneRemoteSyncIcons.icon(for:)` | `kind: RemoteSourceKind` | 返回对应的 `BoneRemoteSyncIcon?`；没有内置图标时为 `nil` |
 | `BoneRemoteSyncIcons.iconURL(for:)` | `kind: RemoteSourceKind` | 返回 bundle 内 PNG 的 `URL?` |
 | `BoneRemoteSyncIcons.iconData(for:)` | `kind: RemoteSourceKind` | 返回 PNG `Data`；资源不存在时抛出 `BoneRemoteSyncIconError.missingResource` |
@@ -46,9 +47,11 @@
 
 `BoneRemoteSyncDriveType` 提供 `id: RemoteSourceKind`（计算属性，等于 kind）、`kind`、`displayName` 和 `icon`；构造器为 `init(kind:displayName:icon:)`。`BoneRemoteSyncSourceType` 提供相同类型的 id/kind、displayName 和可选 icon。图标枚举 `BoneRemoteSyncIcon` 仅表示资源，诸如 `onedrive`、`google-drive` 的图标文件名不用于业务筛选。
 
-`RemoteSourceKind.hasBuiltInAdapter` 对 Local、WebDAV、OneDrive、iCloud、OPDS、百度、Komga、Kavita、Audiobookshelf 返回 true；其他预留来源返回 false。目录和 allCases 仍包含预留项，宿主按需求选择。该属性不替代账号授权或 `source.capabilities`。
+`RemoteSourceKind.hasBuiltInAdapter` 对 Local、WebDAV、OneDrive、iCloud、OPDS、百度、光鸭、Komga、Kavita、Audiobookshelf 返回 true。`allCases` 也包含预留类型。宿主按支持范围、账号权限和 `source.capabilities` 显示入口。
 
 ### 来源枚举升级
+
+`v0.10.0` 为来源类型、Catalog 配置和图标枚举加入 `.guangyapan`，宿主的穷举 `switch` 需处理新增分支。以下是 `v0.9.0` 引入统一枚举时的升级说明。
 
 本轮按当前 API 统一类型，不保留旧类型别名或模糊编码的自动推断。接入方需要同步修改：
 
@@ -110,10 +113,10 @@ LocalFileSource / ICloudDriveSource / WebDAVSource / OneDriveSource / BaiduDrive
 
 | 协议 | 主要接口 | 当前实现 |
 | --- | --- | --- |
-| `RemoteSource` | `connect`、`disconnect`、`list`、`stat`、`download` | 五类文件来源；OPDS/Komga/Kavita/Audiobookshelf 仅桥接会话内登记描述的 stat/下载，list 不支持 |
-| `RemoteWritableSource` | `upload`、`makeDirectory`、`remove`、`move` | 五类文件来源；四种内容来源不遵循 |
+| `RemoteSource` | `connect`、`disconnect`、`list`、`stat`、`download` | 六类文件来源。OPDS、Komga、Kavita 和 Audiobookshelf 使用原生浏览接口，桥接会话内已登记文件的查询和下载 |
+| `RemoteWritableSource` | `upload`、`makeDirectory`、`remove`、`move` | 本地、iCloud、WebDAV、OneDrive Personal、百度 |
 | `RemoteCopyingSource` | `copy` | 本地、WebDAV、iCloud（仅文件）、百度 |
-| `RemoteIDAddressableSource` | `stat(id:)`、`list(parentID:request:)`、`download(id:to:options:)` | OneDrive Personal、百度；仅在各自绑定范围内读取 |
+| `RemoteIDAddressableSource` | `stat(id:)`、`list(parentID:request:)`、`download(id:to:options:)` | OneDrive Personal、百度、光鸭。SDK 签发 ID 限于各自的绑定范围 |
 | `RemoteByteRangeSource` | **自 v0.4.0 提供**：强版本与有界区间 `readBytes` | WebDAV；Transfer 复用调度/合并，其他来源可实现协议接入，见 [分片下载](Transfer.md#可插拔的单文件并行分片下载) |
 | `RemoteResumableDownloadSource` | **自 v0.4.0 提供**：checkpoint 观察、受管理恢复下载 | WebDAV；需明确目标互斥，见 [Transfer](Transfer.md) |
 | `RemoteResumableUploadSource` | **自 v0.4.0 提供**：本地准备、继续上传、checkpoint、显式终止 | OneDrive Personal 专用构造器 opt-in；与下载队列分离，见 [OneDrive](OneDrive.md#upload-session-可恢复上传显式-opt-in) |
@@ -121,6 +124,8 @@ LocalFileSource / ICloudDriveSource / WebDAVSource / OneDriveSource / BaiduDrive
 `OPDSSource` 使用 `browse`、`nextPage`、`publication`、`search` 处理书库链接，通过 `prepareDownload` 签发会话内合成路径，交给 Transfer；自 `v0.9.0` 可用 `cover(_:)` 有界读取封面。`sourceBinding()` 每次连接变化；stat 不做远端 HEAD，文件版本及大小保持未知，不支持强版本缓存、递归目录或 Catalog。不要把书目 Atom ID、Feed ETag 或 updated 当作文件版本。详见 [OPDS API](OPDS.md)。
 
 `BaiduDriveSource` 使用已存在且获授权的 `/apps/{app}` 或子目录作为 `rootPath`，不提供全盘浏览。`BaiduDriveOAuth` 生成简化/授权码模式 URL 并校验回调；code 交换和令牌刷新交给宿主后端保护 SecretKey，无 PKCE 承诺。`BaiduDriveTokenRefresher` 由宿主调用后端并安全持久化新令牌，单实例合并刷新、核对账号，失败使会话失效；Catalog 的固定引用回调另见 [Catalog](Catalog.md)。真实百度应用和账号尚未验收，接入合同见 [百度指南](BaiduDrive.md)。
+
+`GuangyapanSource` 以已授权的 OAuth 凭据连接，提供只读目录、文件详情与完整下载。`GuangyapanOAuth` 负责轮询宿主后端签发的设备码。`connectedBinding()` 提供 Browser 和 Transfer 使用的账号绑定。[光鸭云盘指南](Guangyapan.md)
 
 原生 `KomgaSource`、`KavitaSource`、`AudiobookshelfSource` 均遵循 `RemoteSource`，但仅声明会话登记描述的 `stat` 与完整 `download`；通过各自的原生 API 浏览和搜索，不支持 `list/walk` 或 Catalog。`prepareDownload` 返回会话内不透明引用，与同一连接的 `sourceBinding()` 一起接入 Transfer。阅读/收听进度是独立显式写操作，不表示实现文件上传/删除。`RemoteSourceKind` 新增 `.komga`、`.kavita`、`.audiobookshelf`，宿主穷举 switch 需覆盖；图标仍为 nil。详见 [内容服务合同](ContentServices.md)。
 
@@ -173,6 +178,7 @@ Catalog 会话的 `RemoteAccessControlledSource` 按操作检查权限；`capabi
 | WebDAV | 成功 DAV 属性中的 `creationdate`（ISO 8601，支持小数秒和时区偏移） |
 | OneDrive | Graph `driveItem.createdDateTime`，不是 `fileSystemInfo.createdDateTime` |
 | 百度 | `server_ctime`，服务端 Unix 时间；`server_mtime` 对应修改时间 |
+| 光鸭 | `ctime` 为创建时间，`utime` 为修改时间，两者均为服务端 Unix 秒 |
 
 WebDAV / OneDrive 的网络创建时间接受带时区的 `YYYY-MM-DDTHH:mm:ss[.小数秒]Z` 或 `±HH:mm` 形式，严格检查日期与完整输入；年份为 0001–9999 的延伸公历，时区偏移小时小于 24、分钟小于 60，不接受闰秒、24:00、无时区或尾随垃圾。百度使用服务端 Unix 时间。
 
@@ -203,7 +209,7 @@ func describeFile(_ entry: RemoteEntry) -> String {
 
 ## 稳定 ID 读取
 
-部分云盘可通过可选的 `RemoteIDAddressableSource` 按稳定条目标识读取，而不是依赖可变路径。OneDrive Personal 和百度实现 `stat(id:)`、`list(parentID:request:)` 与 `download(id:to:options:)`；OneDrive 按 ID 返回的条目可以没有路径。百度必须使用来源签发的完整 ID，可跟随同一根内的重命名，跨应用/账号/根或条目移出根时拒绝。调用前检查 `capabilities.idAddressing`，不要把原始 `fs_id`、路径、分页游标或下载 URL 当稳定 ID。
+OneDrive Personal、百度和光鸭提供 `stat(id:)`、`list(parentID:request:)` 与 `download(id:to:options:)`。按 ID 查询时 `path` 可能为空。调用前检查 `capabilities.idAddressing`，并在当前账号与绑定中使用 SDK 签发的 ID。
 
 ## 分页
 
@@ -215,8 +221,9 @@ func describeFile(_ entry: RemoteEntry) -> String {
 | WebDAV | nil 或正数合法，仍返回完整 Depth:1 结果 | 拒绝任何非 nil 值，包括 `""` |
 | OneDrive | 向 Graph 发送 `min(limit, 200)`，实际条数由服务端决定 | 使用来源返回的游标，并保持目录与选项一致 |
 | 百度 | list 的 start/limit 分页，单页最多 1000 | 绑定连接、路径/父 ID、原始 limit 和 includeHidden；成功推进后旧游标失效 |
+| 光鸭 | 缺省 20，每页上限 100 | 绑定连接、寻址方式、目录、原始 limit 和 includeHidden。成功推进后旧游标失效 |
 
-`RemoteListRequest.all` **不代表自动消费所有 OneDrive 或百度页面**。来源会在操作中校验连接与请求参数，未连接时不保证优先返回参数错误。
+调用方应消费每页的 `nextCursor`，直到其为 `nil`。`RemoteListRequest.all` 使用默认分页选项。
 
 `RemoteListPage(coverage:entries:nextCursor:)` 必须显式传入 `.complete/.partial/.unknown`，没有默认 complete。`isLastPage` 只表示 cursor 为 nil；所有页 complete 且全部分页完成才有目录发布资格，仍不证明瞬时快照。
 

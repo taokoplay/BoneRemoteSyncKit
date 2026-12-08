@@ -28,6 +28,8 @@ public enum RemoteSourceKind: String, Sendable, Codable, CaseIterable, Hashable 
     case kavita
     /// 自建有声书和播客服务，使用专用内容及播放 API。
     case audiobookshelf
+    /// 光鸭云盘开放平台的文件来源。
+    case guangyapan
 
     /// 内容来源使用专用浏览 API；来源类型不代表文件目录浏览能力。
     /// The bundled icon filename used by the unified SDK. `nil` means this kind has no built-in artwork yet.
@@ -39,6 +41,7 @@ public enum RemoteSourceKind: String, Sendable, Codable, CaseIterable, Hashable 
         case .aliyun: "aliyun"
         case .iCloud: "icloud"
         case .baidu: "baidu"
+        case .guangyapan: "guangyapan"
         case .local, .smb, .ftp, .sftp, .nfs, .dlna, .opds, .komga, .kavita, .audiobookshelf: nil
         }
     }
@@ -62,6 +65,7 @@ public enum RemoteSourceKind: String, Sendable, Codable, CaseIterable, Hashable 
         case .komga: "Komga"
         case .kavita: "Kavita"
         case .audiobookshelf: "Audiobookshelf"
+        case .guangyapan: "光鸭云盘"
         }
     }
 
@@ -69,7 +73,7 @@ public enum RemoteSourceKind: String, Sendable, Codable, CaseIterable, Hashable 
     /// 自定义适配器由宿主另行管理，不会改变此静态标记。
     public var hasBuiltInAdapter: Bool {
         switch self {
-        case .local, .webdav, .oneDrive, .iCloud, .opds, .baidu, .komga, .kavita, .audiobookshelf: true
+        case .local, .webdav, .oneDrive, .iCloud, .opds, .baidu, .komga, .kavita, .audiobookshelf, .guangyapan: true
         case .smb, .ftp, .sftp, .nfs, .dlna, .googleDrive, .aliyun: false
         }
     }

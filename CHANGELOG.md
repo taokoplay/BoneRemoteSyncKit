@@ -2,6 +2,15 @@
 
 [返回项目首页](README.md) · [通用 API](Docs/API.md) · [验证记录](Docs/Validation.md)
 
+## v0.10.0 — 2026-12-08
+
+- 新增 `BoneRemoteSyncGuangyapan`，统一由 Kit 重导出。通过光鸭官方 OpenAPI 支持设备授权、令牌刷新、目录分页、稳定 ID 查询和原文件下载。签名密钥由宿主后端保管。
+- 光鸭云盘可接入 Browser、Catalog 和 Transfer，支持完整文件物化、进度与取消。Catalog 按已核对的账号保存配置，并将轮换凭据写回原引用。此版本提供只读文件操作。
+- 来源选择器新增 `.guangyapan` 及 32×32 官网原始 PNG。统一浏览示例附带可编辑的 [Demo 图标](Examples/UnifiedBrowser/README.md#demo-图标)。
+- 对 `RemoteSourceKind`、`RemoteSourceConfiguration` 或 `BoneRemoteSyncIcon` 使用穷举 `switch` 的宿主需要处理新增分支。接入方式见 [光鸭云盘指南](Docs/Guangyapan.md)。
+
+真实账号联调需要已开通的光鸭应用、可签发设备码的宿主后端和已授权的测试账号。回归与构建结果见 [验证记录](Docs/Validation.md)。
+
 ## v0.9.0 — 2026-11-18
 
 以 Git 附注标签发布。相对 `v0.8.2`，新增百度应用目录、Catalog 扫描间隔、三种原生内容服务、统一 Browser 和 OPDS 封面。安装见[版本对照](README.md#开发源码与版本范围)。

@@ -8,11 +8,12 @@ public enum BoneRemoteSyncIcon: String, CaseIterable, Sendable, Hashable {
     case onedrive
     case icloud
     case webdav
+    case guangyapan
 
     /// bundle 中的资源名，不含文件扩展名。
     public var resourceName: String { rawValue }
 
-    /// 返回随 Swift Package 分发的 400×400 PNG URL。
+    /// 返回随 Swift Package 分发的 PNG URL。
     public var url: URL? {
         Bundle.module.url(forResource: rawValue, withExtension: "png", subdirectory: "icon.bundle")
     }
@@ -35,7 +36,7 @@ public enum BoneRemoteSyncIconError: Error, Sendable, Equatable {
 public struct BoneRemoteSyncSourceType: Sendable, Hashable, Identifiable {
     /// 来源类型枚举。
     public let kind: RemoteSourceKind
-    /// 默认英文显示名称，宿主可自行本地化。
+    /// 默认显示名称，宿主可自行本地化。
     public let displayName: String
     /// 对应的内置图标；没有资源时为 `nil`。
     public let icon: BoneRemoteSyncIcon?
@@ -129,6 +130,7 @@ public enum BoneRemoteSyncIcons {
             .init(kind: .oneDrive, displayName: "OneDrive", icon: .onedrive),
             .init(kind: .iCloud, displayName: "iCloud Drive", icon: .icloud),
             .init(kind: .webdav, displayName: "WebDAV", icon: .webdav),
+            .init(kind: .guangyapan, displayName: RemoteSourceKind.guangyapan.displayName, icon: .guangyapan),
         ]
     }
 }

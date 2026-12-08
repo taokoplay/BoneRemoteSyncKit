@@ -4,6 +4,13 @@
 
 本页按实施阶段保留验证证据。下方旧章节的“未发布”“未推送”“未集成”和测试数量描述当时状态，当前发布范围以[首页版本对照](../README.md#开发源码与版本范围)为准。
 
+## v0.10.0 发布前验证
+
+- macOS（Swift 6.4）运行 `swift test -j 8 --no-parallel`，共执行 829 次（39 XCTest、790 Swift Testing），零失败、零跳过。光鸭测试覆盖设备授权、账号隔离、分页、下载失败时的原目标保护及 Catalog 索引。
+- SwiftPM Release 构建与 `BoneRemoteSyncKit` 的 iOS Simulator 构建均通过。
+- `script/api-baseline.sh` 对比 `v0.9.0`，导出的公开符号只有新增。穷举来源、配置和图标枚举的宿主须处理 `.guangyapan`。
+- 光鸭图标与官网 PNG 字节一致。Demo 图标完成矢量、圆角预览和 32/64 像素检查。真实光鸭账号和服务联调待完成。见 [光鸭云盘指南](Guangyapan.md)。
+
 ## v0.9.0 发布前验证
 
 - macOS（Swift 6.4）：`swift test --no-parallel` 共 812 次执行（39 XCTest、773 Swift Testing），0 失败、0 跳过；`swift build -c release` 通过。

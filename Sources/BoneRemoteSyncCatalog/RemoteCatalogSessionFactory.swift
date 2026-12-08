@@ -5,6 +5,7 @@ import BoneRemoteSyncWebDAV
 import BoneRemoteSyncOneDrive
 import BoneRemoteSyncICloud
 import BoneRemoteSyncBaidu
+import BoneRemoteSyncGuangyapan
 
 /// 宿主按固定账号向后端刷新百度令牌；工厂负责将返回值写入同一凭据引用。
 public typealias BaiduCatalogTokenRefresher = @Sendable (BaiduDriveConfiguration, String, BaiduDriveToken) async throws -> BaiduDriveToken
@@ -15,15 +16,20 @@ public final class RemoteCatalogSessionFactory: Sendable {
     let localResolver: (any RemoteLocalAccessResolver)?
     let baiduTokenRefresher: BaiduCatalogTokenRefresher?
     let baiduSourceFactory: @Sendable (BaiduDriveConfiguration, BaiduDriveTokenRefresher?) -> BaiduDriveSource
+    typealias GuangyapanSourceFactory = @Sendable (GuangyapanConfiguration, @escaping @Sendable (GuangyapanToken) throws -> Void) -> GuangyapanSource
+    private let guangyapanSourceFactory: GuangyapanSourceFactory
     public init(credentials: any RemoteCredentialStore, localResolver: (any RemoteLocalAccessResolver)? = nil,
                 baiduTokenRefresher: BaiduCatalogTokenRefresher? = nil) {
         self.credentials = credentials; self.localResolver = localResolver; self.baiduTokenRefresher = baiduTokenRefresher
         self.baiduSourceFactory = { BaiduDriveSource(configuration: $0, refreshToken: $1) }
+        self.guangyapanSourceFactory = { GuangyapanSource(configuration: $0, onTokenRefresh: $1) }
     }
     init(credentials: any RemoteCredentialStore, baiduTokenRefresher: BaiduCatalogTokenRefresher? = nil,
-         baiduSourceFactory: @escaping @Sendable (BaiduDriveConfiguration, BaiduDriveTokenRefresher?) -> BaiduDriveSource) {
+         baiduSourceFactory: @escaping @Sendable (BaiduDriveConfiguration, BaiduDriveTokenRefresher?) -> BaiduDriveSource,
+         guangyapanSourceFactory: @escaping GuangyapanSourceFactory = { GuangyapanSource(configuration: $0, onTokenRefresh: $1) }) {
         self.credentials = credentials; self.localResolver = nil; self.baiduTokenRefresher = baiduTokenRefresher
         self.baiduSourceFactory = baiduSourceFactory
+        self.guangyapanSourceFactory = guangyapanSourceFactory
     }
     func open(profile: RemoteSourceProfile) async throws -> CatalogSession {
         try profile.validate()
@@ -68,6 +74,9 @@ public final class RemoteCatalogSessionFactory: Sendable {
                     }
                 } else { refresh = nil }
                 source = baiduSourceFactory(configuration, refresh)
+            case .guangyapan(let configuration, _):
+                guard case .oauth = credential, let fixedHandle = handle else { throw RemoteCatalogError.needsAuthorization }
+                source = guangyapanSourceFactory(configuration) { try fixedHandle.replace($0.credential) }
             case .iCloud(let configuration):
                 source = ICloudDriveSource(configuration: configuration)
             }
@@ -75,6 +84,9 @@ public final class RemoteCatalogSessionFactory: Sendable {
             if case .baidu(_, let expected) = profile.configuration, let baidu = connected as? BaiduDriveSource {
                 do { try await baidu.connect(credential, expectedUserID: expected) }
                 catch BaiduDriveError.invalidReference { throw RemoteCatalogError.identityChanged }
+            } else if case .guangyapan(_, let expected) = profile.configuration, let drive = connected as? GuangyapanSource {
+                do { try await drive.connect(credential, expectedUserID: expected) }
+                catch GuangyapanError.identityChanged { throw RemoteCatalogError.identityChanged }
             } else { try await connected.connect(credential) }
             if case .oneDrive(_, _, let expected, _) = profile.configuration {
                 guard let drive = connected as? OneDriveSource,

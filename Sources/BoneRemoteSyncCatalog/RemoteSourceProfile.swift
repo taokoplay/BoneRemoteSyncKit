@@ -4,6 +4,7 @@ import BoneRemoteSyncWebDAV
 import BoneRemoteSyncOneDrive
 import BoneRemoteSyncICloud
 import BoneRemoteSyncBaidu
+import BoneRemoteSyncGuangyapan
 
 /// Catalog 配置、缓存和刷新过程中的错误。
 public enum RemoteCatalogError: Error, Sendable, Equatable {
@@ -44,10 +45,18 @@ public enum RemoteSourceConfiguration: Sendable, Codable, Equatable {
     case oneDrive(clientID: String, redirectURI: URL, driveID: String, timeout: TimeInterval = 60)
     case iCloud(ICloudDriveConfiguration)
     case baidu(configuration: BaiduDriveConfiguration, userID: String)
+    case guangyapan(configuration: GuangyapanConfiguration, userID: String)
 
     /// 与来源实例、绑定和选择器共用的精确来源枚举。
     public var provider: RemoteSourceKind {
-        switch self { case .local: .local; case .webDAV: .webdav; case .oneDrive: .oneDrive; case .iCloud: .iCloud; case .baidu: .baidu }
+        switch self {
+        case .local: .local
+        case .webDAV: .webdav
+        case .oneDrive: .oneDrive
+        case .iCloud: .iCloud
+        case .baidu: .baidu
+        case .guangyapan: .guangyapan
+        }
     }
     /// 校验来源参数、URL、超时、容器和凭据引用的组合。
     public func validate() throws {
@@ -70,6 +79,8 @@ public enum RemoteSourceConfiguration: Sendable, Codable, Equatable {
                 guard let uid = UInt64(userID), uid > 0, String(uid) == userID else { throw RemoteCatalogError.invalidConfiguration }
                 _ = try BaiduDriveConfiguration(appKey: configuration.appKey, rootPath: configuration.rootPath,
                     timeout: configuration.timeout, maxConcurrentTransfers: configuration.maxConcurrentTransfers, maxUploadBytes: configuration.maxUploadBytes)
+            case .guangyapan(_, let userID):
+                guard GuangyapanConfiguration.validIdentifier(userID) else { throw RemoteCatalogError.invalidConfiguration }
             case .iCloud(let configuration):
                 _ = try ICloudDriveConfiguration(containerIdentifier: configuration.containerIdentifier,
                     directoryPath: configuration.directoryPath, downloadTimeout: configuration.downloadTimeout,
@@ -86,6 +97,7 @@ public enum RemoteSourceConfiguration: Sendable, Codable, Equatable {
         case (.oneDrive(let a, let b, let c, _), .oneDrive(let x, let y, let z, _)): return a == x && b == y && c == z
         case (.iCloud(let a), .iCloud(let b)): return a == b
         case (.baidu(let a, let u), .baidu(let b, let v)): return a.appKey == b.appKey && a.rootPath == b.rootPath && u == v
+        case (.guangyapan(let a, let u), .guangyapan(let b, let v)): return a.clientID == b.clientID && u == v
         default: return false
         }
     }
@@ -148,7 +160,7 @@ public struct RemoteSourceProfile: Sendable, Codable, Equatable, Identifiable {
               CatalogValidation.text(displayName, max: 1024) else { throw RemoteCatalogError.invalidConfiguration }
         switch configuration {
         case .local: guard credentialReference == nil else { throw RemoteCatalogError.invalidConfiguration }
-        case .oneDrive, .baidu: guard credentialReference != nil else { throw RemoteCatalogError.invalidConfiguration }
+        case .oneDrive, .baidu, .guangyapan: guard credentialReference != nil else { throw RemoteCatalogError.invalidConfiguration }
         case .webDAV, .iCloud: break
         }
     }
