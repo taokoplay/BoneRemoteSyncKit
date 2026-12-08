@@ -62,3 +62,7 @@ Browser 请求可通过调用 Task 的 cancel 取消；关闭 Browser 不断开 
 阅读/收听进度只在用户真实阅读或播放后显式提交。`nativeReference` 供原生 API 使用，snapshot 只供展示；两者都不能替代账号授权。封面/下载选项可以合法为空，未知大小或时间保持 nil。常见失败处理见 [问题排查](../../Docs/Browser.md#常见问题与错误处理)。
 
 本目录不提供现成 UI、跨进程任务恢复或自动后台执行。示例编译与本地流程检查不代表真实服务器、iCloud、OAuth 或播放器验收；已执行范围见 [验证记录](../../Docs/Validation.md)。
+
+## Demo 图标
+
+文件夹与双向箭头图标可用于统一浏览演示。[可编辑 SVG](Design/remote-sync-demo-icon/remote-sync-demo-icon.svg) · [1024×1024 PNG](Design/remote-sync-demo-icon/remote-sync-demo-icon.png) · [圆角预览](Design/remote-sync-demo-icon/remote-sync-demo-icon.preview.png)
